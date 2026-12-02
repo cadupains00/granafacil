@@ -1,0 +1,1051 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<meta name="theme-color" content="#047857" />
+<meta name="apple-mobile-web-app-capable" content="yes" />
+<meta name="mobile-web-app-capable" content="yes" />
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+<meta name="apple-mobile-web-app-title" content="GranaFácil" />
+<link rel="manifest" href="manifest.webmanifest" />
+<link rel="icon" type="image/png" href="icon-192.png" />
+<link rel="apple-touch-icon" href="apple-touch-icon.png" />
+<title>GranaFácil — Finanças pessoais</title>
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+<script src="https://cdn.tailwindcss.com/3.4.16"></script>
+<script>
+  tailwind.config = { theme: { extend: { fontFamily: { sans: ['Inter', 'system-ui', 'sans-serif'] } } } };
+</script>
+<script src="https://unpkg.com/lucide@1.85.0/dist/umd/lucide.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+<style>
+  body { -webkit-tap-highlight-color: transparent; }
+  .no-scrollbar::-webkit-scrollbar { display: none; }
+  .no-scrollbar { scrollbar-width: none; }
+  .gold-bar { background: linear-gradient(90deg, #f59e0b, #fbbf24, #d97706); }
+  .sheet-enter { animation: sheetUp .22s ease-out; }
+  @keyframes sheetUp { from { transform: translateY(40px); opacity: 0; } to { transform: none; opacity: 1; } }
+  .toast-in { animation: toastIn .2s ease-out; }
+  @keyframes toastIn { from { transform: translate(-50%, 12px); opacity: 0; } to { transform: translate(-50%, 0); opacity: 1; } }
+  [data-lucide] { width: 1.15em; height: 1.15em; }
+</style>
+</head>
+<body class="bg-slate-200 font-sans text-slate-800 antialiased">
+<div id="app" class="relative mx-auto min-h-screen w-full max-w-[430px] bg-slate-50 shadow-2xl">
+
+  <!-- Cabeçalho fixo -->
+  <header class="fixed left-1/2 top-0 z-30 w-full max-w-[430px] -translate-x-1/2 bg-gradient-to-br from-emerald-700 via-emerald-600 to-teal-600 px-4 pb-4 pt-[max(env(safe-area-inset-top),12px)] text-white shadow-lg">
+    <div class="flex items-center justify-between">
+      <div class="flex items-center gap-2">
+        <div class="grid h-8 w-8 place-items-center rounded-xl bg-white/15"><i data-lucide="coins" class="text-amber-300"></i></div>
+        <span class="text-lg font-extrabold tracking-tight">GranaFácil</span>
+      </div>
+      <div class="flex items-center gap-1">
+        <button id="btnHide" class="grid h-9 w-9 place-items-center rounded-full hover:bg-white/15" title="Ocultar/mostrar valores" aria-label="Ocultar ou mostrar valores"><i data-lucide="eye"></i></button>
+        <button id="btnReports" class="ml-1 flex items-center gap-1 rounded-full bg-amber-400 px-3 py-1.5 text-xs font-bold text-amber-950 shadow hover:bg-amber-300"><i data-lucide="bar-chart-3"></i>Relatórios</button>
+      </div>
+    </div>
+    <div class="mt-3">
+      <p class="text-xs font-medium text-emerald-100">Saldo disponível total</p>
+      <p id="hdrBalance" class="text-3xl font-extrabold tracking-tight">R$ 0,00</p>
+    </div>
+    <div class="mt-3 grid grid-cols-2 gap-2">
+      <div class="flex items-center gap-2 rounded-xl bg-white/10 px-3 py-2">
+        <div class="grid h-7 w-7 place-items-center rounded-full bg-emerald-400/30"><i data-lucide="arrow-down-left"></i></div>
+        <div><p class="text-[10px] uppercase tracking-wide text-emerald-100">Receitas do mês</p><p id="hdrIncome" class="text-sm font-bold">R$ 0,00</p></div>
+      </div>
+      <div class="flex items-center gap-2 rounded-xl bg-white/10 px-3 py-2">
+        <div class="grid h-7 w-7 place-items-center rounded-full bg-rose-400/30"><i data-lucide="arrow-up-right"></i></div>
+        <div><p class="text-[10px] uppercase tracking-wide text-emerald-100">Despesas do mês</p><p id="hdrExpense" class="text-sm font-bold">R$ 0,00</p></div>
+      </div>
+    </div>
+  </header>
+
+  <main id="main" class="px-4 pb-32 pt-[200px]">
+    <section id="view-inicio" class="view space-y-4"></section>
+    <section id="view-extrato" class="view hidden space-y-4"></section>
+    <section id="view-contas" class="view hidden space-y-4"></section>
+    <section id="view-metas" class="view hidden space-y-4"></section>
+    <section id="view-relatorios" class="view hidden space-y-4"></section>
+  </main>
+
+  <!-- Navegação inferior -->
+  <nav class="fixed bottom-0 left-1/2 z-30 w-full max-w-[430px] -translate-x-1/2 border-t border-slate-200 bg-white/95 pb-[env(safe-area-inset-bottom)] backdrop-blur">
+    <div class="relative grid grid-cols-5 items-end px-2 pt-2">
+      <button data-tab="inicio" class="tab flex flex-col items-center gap-0.5 pb-2 text-[11px] font-semibold"><i data-lucide="home" class="!h-6 !w-6"></i>Início</button>
+      <button data-tab="extrato" class="tab flex flex-col items-center gap-0.5 pb-2 text-[11px] font-semibold"><i data-lucide="receipt-text" class="!h-6 !w-6"></i>Extrato</button>
+      <div class="flex justify-center">
+        <button id="fab" class="-mt-8 mb-2 grid h-16 w-16 place-items-center rounded-full bg-gradient-to-br from-emerald-500 to-emerald-700 text-white shadow-xl shadow-emerald-700/40 ring-4 ring-white transition active:scale-95" aria-label="Novo lançamento"><i data-lucide="plus" class="!h-8 !w-8"></i></button>
+      </div>
+      <button data-tab="contas" class="tab flex flex-col items-center gap-0.5 pb-2 text-[11px] font-semibold"><i data-lucide="wallet" class="!h-6 !w-6"></i>Contas</button>
+      <button data-tab="metas" class="tab flex flex-col items-center gap-0.5 pb-2 text-[11px] font-semibold"><i data-lucide="target" class="!h-6 !w-6"></i>Metas</button>
+    </div>
+  </nav>
+
+  <div id="modalRoot"></div>
+  <div id="toastRoot"></div>
+</div>
+
+<script>
+/* =========================================================
+   GranaFácil — estado, utilitários e regras
+   ========================================================= */
+const LS_KEY = 'granafacil:v2';
+
+const ACC = { corrente: 'Conta Corrente', reserva: 'Reserva / Poupança', carteira: 'Carteira', cartao: 'Cartão de Crédito' };
+const ACC_ICON = { corrente: 'landmark', reserva: 'piggy-bank', carteira: 'wallet', cartao: 'credit-card' };
+
+const CATS = {
+  'Alimentação':  { icon: 'utensils',        color: '#f97316', type: 'despesa' },
+  'Mercado':      { icon: 'shopping-cart',   color: '#10b981', type: 'despesa' },
+  'Transporte':   { icon: 'car',             color: '#3b82f6', type: 'despesa' },
+  'Moradia':      { icon: 'home',            color: '#8b5cf6', type: 'despesa' },
+  'Contas':       { icon: 'zap',             color: '#eab308', type: 'despesa' },
+  'Saúde':        { icon: 'heart-pulse',     color: '#ef4444', type: 'despesa' },
+  'Lazer':        { icon: 'party-popper',    color: '#ec4899', type: 'despesa' },
+  'Educação':     { icon: 'graduation-cap',  color: '#06b6d4', type: 'despesa' },
+  'Compras':      { icon: 'shopping-bag',    color: '#a855f7', type: 'despesa' },
+  'Assinaturas':  { icon: 'tv',              color: '#64748b', type: 'despesa' },
+  'Outros':       { icon: 'circle-dashed',   color: '#94a3b8', type: 'ambos' },
+  'Salário':      { icon: 'briefcase',       color: '#059669', type: 'receita' },
+  'Freelance':    { icon: 'laptop',          color: '#0d9488', type: 'receita' },
+  'Investimentos':{ icon: 'trending-up',     color: '#d97706', type: 'receita' },
+  'Pague-se Primeiro': { icon: 'coins',      color: '#f59e0b', type: 'transferencia' },
+  'Pagamento de fatura': { icon: 'credit-card', color: '#475569', type: 'transferencia' },
+  'Transferência':{ icon: 'arrow-left-right', color: '#475569', type: 'transferencia' },
+};
+
+const KEYWORDS = {
+  'Alimentação': ['almoco','jantar','lanche','cafe','restaurante','ifood','pizza','padaria','hamburguer','burger','comida','marmita','sushi','acai','sorvete'],
+  'Mercado':     ['mercado','supermercado','feira','hortifruti','acougue','atacadao','sacolao'],
+  'Transporte':  ['uber','taxi','gasolina','combustivel','onibus','metro','estacionamento','pedagio','posto','etanol','passagem'],
+  'Moradia':     ['aluguel','condominio','iptu','reforma','moveis'],
+  'Contas':      ['luz','energia','agua','internet','celular','telefone','gas','boleto'],
+  'Saúde':       ['farmacia','remedio','medico','consulta','dentista','academia','exame','hospital'],
+  'Lazer':       ['cinema','show','bar','cerveja','viagem','passeio','jogo','festa','balada','ingresso'],
+  'Educação':    ['curso','livro','faculdade','escola','mensalidade','udemy'],
+  'Compras':     ['roupa','sapato','tenis','shopping','amazon','presente','loja','eletronico'],
+  'Assinaturas': ['netflix','spotify','streaming','assinatura','prime','disney','youtube','hbo','max'],
+  'Salário':     ['salario','pagamento','holerite','ordenado'],
+  'Freelance':   ['freela','freelance','projeto','job','bico','servico'],
+  'Investimentos':['rendimento','dividendos','dividendo','juros','cdb','tesouro'],
+};
+
+const ACC_KEYWORDS = {
+  corrente: ['pix','debito','corrente','conta','ted','transferencia','banco'],
+  cartao:   ['credito','cartao','cc','fatura'],
+  carteira: ['dinheiro','carteira','especie','cash'],
+  reserva:  ['poupanca','reserva'],
+};
+
+const norm = s => (s || '').toString().normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
+const pad = n => String(n).padStart(2, '0');
+const iso = d => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+const todayISO = () => iso(new Date());
+const monthKey = (d = new Date()) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}`;
+const uid = () => Math.random().toString(36).slice(2, 10) + Date.now().toString(36);
+const round2 = n => Math.round(n * 100) / 100;
+const BRL = new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' });
+const fmtBRL = n => BRL.format(n || 0);
+const money = n => state.hidden ? 'R$ •••••' : fmtBRL(n);
+const pct = n => (isFinite(n) ? (n * 100).toFixed(1).replace('.', ',') : '0,0') + '%';
+const fmtDate = s => { const [y, m, d] = s.split('-'); return `${d}/${m}/${y}`; };
+const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const MONTHS = ['janeiro','fevereiro','março','abril','maio','junho','julho','agosto','setembro','outubro','novembro','dezembro'];
+
+/* ---------- Estado inicial (vazio) ---------- */
+function emptyState() {
+  return {
+    version: 2,
+    hidden: false,
+    budget: 0,
+    accounts: { corrente: 0, reserva: 0, carteira: 0 },
+    card: { limit: 0, invoice: 0 },
+    transactions: [],
+    goals: [],
+  };
+}
+function normalizeState(s) {
+  const base = emptyState();
+  return {
+    ...base, ...s,
+    accounts: { ...base.accounts, ...(s.accounts || {}) },
+    card: { ...base.card, ...(s.card || {}) },
+    transactions: Array.isArray(s.transactions) ? s.transactions : [],
+    goals: Array.isArray(s.goals) ? s.goals : [],
+  };
+}
+
+/* ---------- Persistência ---------- */
+function loadState() {
+  try {
+    const raw = localStorage.getItem(LS_KEY);
+    if (raw) {
+      const s = JSON.parse(raw);
+      if (s && typeof s === 'object') return normalizeState(s);
+    }
+  } catch (e) { console.warn('Falha ao ler localStorage', e); }
+  return emptyState();
+}
+function save() {
+  try { localStorage.setItem(LS_KEY, JSON.stringify(state)); }
+  catch (e) { console.warn('Falha ao salvar localStorage', e); toast('Não foi possível salvar localmente', 'error'); }
+}
+
+let state = loadState();
+save();
+let currentTab = 'inicio';
+let extratoFilter = 'todos';
+let extratoSearch = '';
+let charts = {};
+
+/* ---------- Efeito dos lançamentos nos saldos ---------- */
+function applyTx(t, sign = 1) {
+  const a = sign * t.amount;
+  if (t.type === 'despesa') {
+    if (t.account === 'cartao') state.card.invoice = round2(state.card.invoice + a);
+    else state.accounts[t.account] = round2(state.accounts[t.account] - a);
+  } else if (t.type === 'receita') {
+    state.accounts[t.account] = round2(state.accounts[t.account] + a);
+  } else if (t.type === 'transferencia') {
+    state.accounts[t.account] = round2(state.accounts[t.account] - a);
+    if (t.to === 'cartao') state.card.invoice = round2(state.card.invoice - a);
+    else state.accounts[t.to] = round2(state.accounts[t.to] + a);
+  }
+}
+function addTx(t) {
+  const tx = { id: uid(), date: todayISO(), ...t, amount: round2(t.amount) };
+  applyTx(tx, 1);
+  state.transactions.unshift(tx);
+  save(); renderAll();
+  return tx;
+}
+function deleteTx(id) {
+  const tx = state.transactions.find(t => t.id === id);
+  if (!tx) return;
+  applyTx(tx, -1);
+  state.transactions = state.transactions.filter(t => t.id !== id);
+  save(); renderAll();
+  toast('Lançamento excluído e saldo estornado', 'success');
+}
+
+/* ---------- Métricas ---------- */
+function monthStats() {
+  const mk = monthKey();
+  const txs = state.transactions.filter(t => t.date.startsWith(mk));
+  const income = txs.filter(t => t.type === 'receita').reduce((s, t) => s + t.amount, 0);
+  const expense = txs.filter(t => t.type === 'despesa').reduce((s, t) => s + t.amount, 0);
+  const separated = txs.filter(t => t.type === 'transferencia' && t.category === 'Pague-se Primeiro').reduce((s, t) => s + t.amount, 0);
+  const byCat = {};
+  txs.filter(t => t.type === 'despesa').forEach(t => { byCat[t.category] = (byCat[t.category] || 0) + t.amount; });
+  const target = round2(income * 0.10);
+  const day = new Date().getDate();
+  return { txs, income: round2(income), expense: round2(expense), separated: round2(separated), target, byCat, day,
+           dailyAvg: expense / day, net: round2(income - expense), ratio: income > 0 ? expense / income : 0 };
+}
+const totalBalance = () => round2(Object.values(state.accounts).reduce((s, v) => s + v, 0));
+
+function babylonIndex(st = monthStats()) {
+  const law1 = st.target > 0 ? Math.min(st.separated / st.target, 1) : 0;
+  let law2;
+  if (st.income <= 0) law2 = 0;
+  else if (st.ratio <= 0.7) law2 = 1;
+  else law2 = Math.max(0, (1 - st.ratio) / 0.3);
+  const monthlyExp = st.expense > 0 ? st.expense : 1;
+  const law4 = Math.min(state.accounts.reserva / (monthlyExp * 3), 1);
+  const score = Math.round(law1 * 34 + law2 * 33 + law4 * 33);
+  return { score, law1, law2, law4, reserveMonths: st.expense > 0 ? state.accounts.reserva / st.expense : Infinity };
+}
+
+/* ---------- Interpretador do lançamento rápido ---------- */
+function parseQuick(text) {
+  const raw = (text || '').trim();
+  if (!raw) return null;
+  const tokens = raw.split(/\s+/);
+  let amount = null, isIncome = false, account = null, amountIdx = -1;
+  const rest = [];
+
+  tokens.forEach((tok, i) => {
+    let t = tok;
+    if (t === '+') { isIncome = true; return; }
+    const m = t.match(/^([+-]?)(?:r\$)?(\d{1,3}(?:\.\d{3})+(?:,\d{1,2})?|\d+(?:[.,]\d{1,2})?)$/i);
+    if (amount === null && m) {
+      if (m[1] === '+') isIncome = true;
+      let n = m[2];
+      if (n.includes(',')) n = n.replace(/\./g, '').replace(',', '.');
+      else if (/^\d{1,3}(\.\d{3})+$/.test(n)) n = n.replace(/\./g, '');
+      amount = parseFloat(n); amountIdx = i; return;
+    }
+    const nt = norm(t).replace(/[^a-z0-9]/g, '');
+    for (const [acc, words] of Object.entries(ACC_KEYWORDS)) {
+      if (words.includes(nt)) { if (!account) account = acc; return; }
+    }
+    if (nt === 'r') return;
+    rest.push(t);
+  });
+
+  if (amount === null || !(amount > 0)) return { valid: false };
+
+  const descNorm = norm(rest.join(' '));
+  let category = null;
+  for (const [cat, words] of Object.entries(KEYWORDS)) {
+    if (words.some(w => new RegExp(`(^|[^a-z])${w}([^a-z]|$)`).test(descNorm))) { category = cat; break; }
+  }
+  if (category && CATS[category].type === 'receita') isIncome = true;
+  const type = isIncome ? 'receita' : 'despesa';
+  if (!category || (CATS[category].type !== type && CATS[category].type !== 'ambos')) category = type === 'receita' ? 'Outros' : (category && CATS[category].type === 'despesa' ? category : 'Outros');
+  if (!account) account = 'corrente';
+  if (type === 'receita' && account === 'cartao') account = 'corrente';
+  let desc = rest.join(' ').trim();
+  desc = desc ? desc.charAt(0).toUpperCase() + desc.slice(1) : category;
+  return { valid: true, amount: round2(amount), desc, type, category, account };
+}
+
+/* =========================================================
+   Renderização
+   ========================================================= */
+function renderHeader() {
+  const st = monthStats();
+  document.getElementById('hdrBalance').textContent = money(totalBalance());
+  document.getElementById('hdrIncome').textContent = money(st.income);
+  document.getElementById('hdrExpense').textContent = money(st.expense);
+  document.getElementById('btnHide').innerHTML = `<i data-lucide="${state.hidden ? 'eye-off' : 'eye'}"></i>`;
+}
+
+function card(inner, cls = '') { return `<div class="rounded-2xl bg-white p-4 shadow-sm ring-1 ring-slate-200/70 ${cls}">${inner}</div>`; }
+
+function txRow(t, withDelete = false) {
+  const c = CATS[t.category] || CATS['Outros'];
+  let sign = '', color = 'text-slate-700', sub = ACC[t.account];
+  if (t.type === 'despesa') { sign = '−'; color = 'text-rose-600'; }
+  else if (t.type === 'receita') { sign = '+'; color = 'text-emerald-600'; }
+  else { sub = `${ACC[t.account]} → ${ACC[t.to]}`; color = 'text-amber-600'; }
+  return `
+  <div class="flex items-center gap-3 py-2.5">
+    <div class="grid h-10 w-10 shrink-0 place-items-center rounded-xl" style="background:${c.color}1f;color:${c.color}"><i data-lucide="${c.icon}"></i></div>
+    <div class="min-w-0 flex-1">
+      <p class="truncate text-sm font-semibold text-slate-800">${esc(t.desc)}</p>
+      <p class="truncate text-xs text-slate-500">${esc(t.category)} · ${esc(sub)} · ${fmtDate(t.date)}</p>
+    </div>
+    <p class="shrink-0 text-sm font-bold ${color}">${sign} ${money(t.amount)}</p>
+    ${withDelete ? `<button data-del="${t.id}" class="grid h-8 w-8 shrink-0 place-items-center rounded-full text-slate-400 hover:bg-rose-50 hover:text-rose-600" aria-label="Excluir lançamento"><i data-lucide="trash-2"></i></button>` : ''}
+  </div>`;
+}
+
+function adviceFor(st) {
+  const bi = babylonIndex(st);
+  if (st.income <= 0) return { tone: 'slate', icon: 'info', title: 'Comece registrando sua renda', text: 'Sem receitas no mês não há como aplicar as leis do ouro. Lance seu salário ou freelas para calcular seus 10%.' };
+  if (st.ratio > 1) return { tone: 'rose', icon: 'siren', title: '2ª Lei — Controle seus gastos', text: `Suas despesas já são ${pct(st.ratio)} da renda: você está gastando mais do que ganha. Corte o que não é essencial antes que as dívidas cresçam.` };
+  if (st.ratio > 0.8) return { tone: 'amber', icon: 'alert-triangle', title: '2ª Lei — Controle seus gastos', text: `As despesas chegaram a ${pct(st.ratio)} da renda. Separe necessidades de desejos: o que você chama de "necessário" cresce até igualar o que você ganha.` };
+  if (st.separated < st.target) return { tone: 'gold', icon: 'coins', title: '1ª Lei — Pague-se primeiro', text: `Faltam ${money(st.target - st.separated)} para guardar 10% do que ganhou este mês. Uma parte de tudo o que você ganha é sua para guardar.` };
+  if (bi.law4 < 1) return { tone: 'sky', icon: 'shield', title: '4ª Lei — Proteja seu tesouro', text: `Sua reserva cobre ${bi.reserveMonths.toFixed(1).replace('.', ',')} meses de gastos. Mire em pelo menos 3 meses antes de arriscar em investimentos.` };
+  return { tone: 'emerald', icon: 'sparkles', title: 'Você está no caminho da riqueza', text: 'Pagou-se primeiro, controla os gastos e tem reserva protegida. Agora faça o ouro trabalhar para você (3ª Lei).' };
+}
+const TONES = {
+  rose:    'bg-rose-50 text-rose-900 ring-rose-200 [&_.ic]:bg-rose-100 [&_.ic]:text-rose-600',
+  amber:   'bg-amber-50 text-amber-900 ring-amber-200 [&_.ic]:bg-amber-100 [&_.ic]:text-amber-600',
+  gold:    'bg-gradient-to-br from-amber-50 to-yellow-50 text-amber-900 ring-amber-200 [&_.ic]:bg-amber-100 [&_.ic]:text-amber-600',
+  sky:     'bg-sky-50 text-sky-900 ring-sky-200 [&_.ic]:bg-sky-100 [&_.ic]:text-sky-600',
+  emerald: 'bg-emerald-50 text-emerald-900 ring-emerald-200 [&_.ic]:bg-emerald-100 [&_.ic]:text-emerald-600',
+  slate:   'bg-slate-100 text-slate-800 ring-slate-200 [&_.ic]:bg-white [&_.ic]:text-slate-600',
+};
+
+function renderInicio() {
+  const st = monthStats();
+  const budgetPct = state.budget > 0 ? st.expense / state.budget : 0;
+  const bColor = budgetPct > 0.9 ? 'bg-rose-500' : budgetPct > 0.7 ? 'bg-amber-500' : 'bg-emerald-500';
+  const bText = budgetPct > 0.9 ? 'text-rose-600' : budgetPct > 0.7 ? 'text-amber-600' : 'text-emerald-600';
+  const lawPct = st.target > 0 ? Math.min(st.separated / st.target, 1) : 0;
+  const remaining = Math.max(0, round2(st.target - st.separated));
+  const adv = adviceFor(st);
+  const recent = [...state.transactions].sort((a, b) => b.date.localeCompare(a.date)).slice(0, 5);
+
+  const isNew = state.transactions.length === 0 && totalBalance() === 0 && state.card.invoice === 0;
+  document.getElementById('view-inicio').innerHTML = `
+    ${isNew ? `
+    <div class="rounded-2xl bg-gradient-to-br from-emerald-50 to-teal-50 p-4 ring-1 ring-emerald-200">
+      <p class="text-base font-extrabold text-emerald-900">Bem-vindo ao GranaFácil! 👋</p>
+      <p class="mt-1 text-xs leading-relaxed text-emerald-800">Seu app começa zerado. Para ele refletir sua vida real:</p>
+      <ol class="mt-2 space-y-1 text-xs text-emerald-900">
+        <li><b>1.</b> Informe o saldo atual de cada conta e o limite do cartão.</li>
+        <li><b>2.</b> Defina um orçamento mensal de gastos.</li>
+        <li><b>3.</b> Lance seu salário e seus gastos pelo campo abaixo ou pelo botão +.</li>
+      </ol>
+      <button data-goto="contas" class="mt-3 flex w-full items-center justify-center gap-2 rounded-xl bg-emerald-600 py-2.5 text-sm font-bold text-white hover:bg-emerald-700"><i data-lucide="wallet"></i>Informar meus saldos</button>
+    </div>` : ''}
+    ${card(`
+      <div class="mb-2 flex items-center gap-2 text-sm font-bold text-slate-700"><i data-lucide="zap" class="text-emerald-600"></i>Lançamento rápido</div>
+      <form id="quickForm" class="flex gap-2">
+        <input id="quickInput" autocomplete="off" placeholder='Ex.: "almoço 42,50 pix" ou "freela +800"' class="min-w-0 flex-1 rounded-xl border border-slate-200 bg-slate-50 px-3 py-2.5 text-sm outline-none focus:border-emerald-500 focus:bg-white focus:ring-2 focus:ring-emerald-500/20" />
+        <button class="grid h-11 w-11 shrink-0 place-items-center rounded-xl bg-emerald-600 text-white hover:bg-emerald-700" aria-label="Lançar"><i data-lucide="send"></i></button>
+      </form>
+      <div id="quickPreview" class="mt-2 min-h-[20px] text-xs text-slate-500">Use "+" para receitas. Contas: pix/débito, crédito, dinheiro, poupança.</div>
+    `)}
+
+    <div class="relative overflow-hidden rounded-2xl bg-gradient-to-br from-slate-900 via-slate-800 to-amber-900 p-4 text-white shadow-lg">
+      <div class="pointer-events-none absolute -right-6 -top-6 h-28 w-28 rounded-full bg-amber-400/20 blur-2xl"></div>
+      <div class="flex items-start justify-between">
+        <div>
+          <p class="text-[11px] font-semibold uppercase tracking-widest text-amber-300">1ª Lei da Babilônia</p>
+          <p class="text-lg font-extrabold">Pague-se primeiro — 10%</p>
+        </div>
+        <div class="grid h-10 w-10 place-items-center rounded-xl bg-amber-400/20 text-amber-300"><i data-lucide="coins" class="!h-6 !w-6"></i></div>
+      </div>
+      <div class="mt-3 flex items-end justify-between text-sm">
+        <span class="text-slate-300">Separado <b class="text-white">${money(st.separated)}</b></span>
+        <span class="text-slate-300">Meta <b class="text-amber-300">${money(st.target)}</b></span>
+      </div>
+      <div class="mt-2 h-3 overflow-hidden rounded-full bg-white/10"><div class="gold-bar h-full rounded-full transition-all" style="width:${(lawPct * 100).toFixed(1)}%"></div></div>
+      <p class="mt-2 text-xs text-slate-300">${remaining > 0 ? `Faltam ${money(remaining)} — 10% de ${money(st.income)} recebidos no mês.` : st.income > 0 ? 'Parabéns! Você já guardou seus 10% este mês.' : 'Registre uma receita para calcular seus 10%.'}</p>
+      <button id="btnPayYourself" ${remaining <= 0 ? 'disabled' : ''} class="mt-3 flex w-full items-center justify-center gap-2 rounded-xl bg-amber-400 py-2.5 text-sm font-bold text-amber-950 hover:bg-amber-300 disabled:cursor-not-allowed disabled:opacity-50"><i data-lucide="piggy-bank"></i>Separar 10% agora${remaining > 0 ? ` (${money(remaining)})` : ''}</button>
+    </div>
+
+    <div class="flex gap-3 rounded-2xl p-4 ring-1 ${TONES[adv.tone]}">
+      <div class="ic grid h-10 w-10 shrink-0 place-items-center rounded-xl"><i data-lucide="${adv.icon}"></i></div>
+      <div><p class="text-sm font-bold">${adv.title}</p><p class="mt-0.5 text-xs leading-relaxed opacity-90">${adv.text}</p></div>
+    </div>
+
+    ${card(`
+      <div class="flex items-center justify-between">
+        <p class="text-sm font-bold text-slate-700">Orçamento mensal</p>
+        <button id="btnBudget" class="flex items-center gap-1 text-xs font-semibold text-emerald-700 hover:underline"><i data-lucide="pencil"></i>${state.budget > 0 ? 'Editar' : 'Definir'}</button>
+      </div>
+      ${state.budget <= 0 ? `<p class="mt-2 text-xs text-slate-500">Você ainda não definiu um limite de gastos para o mês. Toque em <b>Definir</b> — a 2ª Lei sugere até 70% da sua renda.</p>` : `
+      <div class="mt-2 flex items-end justify-between">
+        <p class="text-xl font-extrabold text-slate-800">${money(st.expense)}</p>
+        <p class="text-xs text-slate-500">de ${money(state.budget)}</p>
+      </div>
+      <div class="mt-2 h-3 overflow-hidden rounded-full bg-slate-100"><div class="${bColor} h-full rounded-full transition-all" style="width:${Math.min(budgetPct * 100, 100).toFixed(1)}%"></div></div>
+      <p class="mt-1.5 text-xs font-semibold ${bText}">${pct(budgetPct)} utilizado ${budgetPct > 0.9 ? '— atenção, orçamento quase estourado!' : budgetPct > 0.7 ? '— cuidado com os próximos gastos' : '— dentro do planejado'}</p>`}
+    `)}
+
+    ${card(`
+      <p class="text-sm font-bold text-slate-700">Despesas por categoria</p>
+      ${Object.keys(st.byCat).length ? `
+      <div class="mt-2 flex items-center gap-4">
+        <div class="relative h-36 w-36 shrink-0"><canvas id="donut"></canvas>
+          <div class="pointer-events-none absolute inset-0 grid place-items-center text-center"><div><p class="text-[10px] text-slate-500">Total</p><p class="text-xs font-extrabold">${money(st.expense)}</p></div></div>
+        </div>
+        <div class="min-w-0 flex-1 space-y-1.5">
+          ${Object.entries(st.byCat).sort((a, b) => b[1] - a[1]).slice(0, 6).map(([c, v]) => `
+            <div class="flex items-center gap-2 text-xs"><span class="h-2.5 w-2.5 shrink-0 rounded-full" style="background:${(CATS[c] || CATS.Outros).color}"></span><span class="flex-1 truncate text-slate-600">${esc(c)}</span><span class="font-semibold">${pct(v / st.expense)}</span></div>`).join('')}
+        </div>
+      </div>` : `<p class="py-6 text-center text-sm text-slate-400">Nenhuma despesa neste mês.</p>`}
+    `)}
+
+    ${card(`
+      <div class="flex items-center justify-between"><p class="text-sm font-bold text-slate-700">Últimos lançamentos</p><button data-goto="extrato" class="text-xs font-semibold text-emerald-700 hover:underline">Ver extrato</button></div>
+      <div class="divide-y divide-slate-100">${recent.map(t => txRow(t)).join('') || '<p class="py-4 text-center text-sm text-slate-400">Sem lançamentos.</p>'}</div>
+    `)}
+  `;
+
+  // gráfico rosca
+  if (Object.keys(st.byCat).length) {
+    const entries = Object.entries(st.byCat).sort((a, b) => b[1] - a[1]);
+    charts.donut = new Chart(document.getElementById('donut'), {
+      type: 'doughnut',
+      data: { labels: entries.map(e => e[0]), datasets: [{ data: entries.map(e => round2(e[1])), backgroundColor: entries.map(e => (CATS[e[0]] || CATS.Outros).color), borderWidth: 2, borderColor: '#fff' }] },
+      options: { cutout: '68%', plugins: { legend: { display: false }, tooltip: { callbacks: { label: ctx => ` ${ctx.label}: ${money(ctx.parsed)}` } } }, animation: { duration: 400 } },
+    });
+  }
+
+  // eventos
+  const qi = document.getElementById('quickInput'), qp = document.getElementById('quickPreview');
+  qi.addEventListener('input', () => {
+    const p = parseQuick(qi.value);
+    if (!p) { qp.innerHTML = 'Use "+" para receitas. Contas: pix/débito, crédito, dinheiro, poupança.'; return; }
+    if (!p.valid) { qp.innerHTML = '<span class="text-amber-600">Inclua um valor, ex.: 42,50</span>'; return; }
+    const c = p.type === 'receita' ? 'bg-emerald-100 text-emerald-700' : 'bg-rose-100 text-rose-700';
+    qp.innerHTML = `<div class="flex flex-wrap gap-1">
+      <span class="rounded-full px-2 py-0.5 font-semibold ${c}">${p.type === 'receita' ? 'Receita' : 'Despesa'} ${fmtBRL(p.amount)}</span>
+      <span class="rounded-full bg-slate-100 px-2 py-0.5">${esc(p.desc)}</span>
+      <span class="rounded-full bg-slate-100 px-2 py-0.5">${esc(p.category)}</span>
+      <span class="rounded-full bg-slate-100 px-2 py-0.5">${ACC[p.account]}</span></div>`;
+  });
+  document.getElementById('quickForm').addEventListener('submit', e => {
+    e.preventDefault();
+    const p = parseQuick(qi.value);
+    if (!p || !p.valid) { toast('Não entendi o valor. Ex.: "almoço 42,50 pix"', 'error'); return; }
+    addTx({ desc: p.desc, amount: p.amount, type: p.type, category: p.category, account: p.account });
+    toast(`${p.type === 'receita' ? 'Receita' : 'Despesa'} de ${fmtBRL(p.amount)} lançada em ${ACC[p.account]}`, 'success');
+    setTimeout(() => document.getElementById('quickInput')?.focus(), 0);
+  });
+  document.getElementById('btnPayYourself').addEventListener('click', payYourselfFirst);
+  document.getElementById('btnBudget').addEventListener('click', openBudgetModal);
+}
+
+function payYourselfFirst() {
+  const st = monthStats();
+  const remaining = round2(st.target - st.separated);
+  if (st.income <= 0) return toast('Registre uma receita primeiro', 'error');
+  if (remaining <= 0) return toast('Você já se pagou primeiro este mês!', 'success');
+  if (state.accounts.corrente < remaining) return toast(`Saldo insuficiente na Conta Corrente (${fmtBRL(state.accounts.corrente)})`, 'error');
+  addTx({ desc: 'Pague-se primeiro (10%)', amount: remaining, type: 'transferencia', category: 'Pague-se Primeiro', account: 'corrente', to: 'reserva' });
+  toast(`${fmtBRL(remaining)} separados para a Reserva / Poupança 🪙`, 'success');
+}
+
+function renderExtrato() {
+  const el = document.getElementById('view-extrato');
+  el.innerHTML = `
+    <div class="relative">
+      <i data-lucide="search" class="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-slate-400"></i>
+      <input id="search" value="${esc(extratoSearch)}" placeholder="Buscar por descrição, categoria ou conta" class="w-full rounded-xl border border-slate-200 bg-white py-2.5 pl-10 pr-3 text-sm outline-none focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/20" />
+    </div>
+    <div class="flex gap-2">
+      ${[['todos', 'Todos'], ['despesa', 'Despesas'], ['receita', 'Receitas']].map(([k, l]) => `
+        <button data-filter="${k}" class="rounded-full px-4 py-1.5 text-xs font-bold ${extratoFilter === k ? 'bg-emerald-600 text-white' : 'bg-white text-slate-600 ring-1 ring-slate-200'}">${l}</button>`).join('')}
+    </div>
+    <div id="extratoList"></div>`;
+  renderExtratoList();
+  const s = document.getElementById('search');
+  s.addEventListener('input', () => { extratoSearch = s.value; renderExtratoList(); });
+  el.querySelectorAll('[data-filter]').forEach(b => b.addEventListener('click', () => { extratoFilter = b.dataset.filter; renderExtrato(); }));
+}
+
+function renderExtratoList() {
+  const q = norm(extratoSearch);
+  const list = state.transactions
+    .filter(t => extratoFilter === 'todos' || t.type === extratoFilter)
+    .filter(t => !q || norm(`${t.desc} ${t.category} ${ACC[t.account]} ${t.to ? ACC[t.to] : ''}`).includes(q))
+    .sort((a, b) => b.date.localeCompare(a.date));
+  const groups = {};
+  list.forEach(t => (groups[t.date] = groups[t.date] || []).push(t));
+  const box = document.getElementById('extratoList');
+  if (!list.length) { box.innerHTML = card('<p class="py-8 text-center text-sm text-slate-400">Nenhum lançamento encontrado.</p>'); lucide.createIcons(); return; }
+  box.innerHTML = `<p class="mb-2 text-xs font-semibold text-slate-500">${list.length} lançamento(s)</p>` + Object.entries(groups).map(([d, txs]) => {
+    const dt = new Date(d + 'T12:00:00');
+    const label = dt.toLocaleDateString('pt-BR', { weekday: 'long', day: '2-digit', month: 'long' });
+    return `<div class="mb-3"><p class="mb-1 px-1 text-xs font-bold capitalize text-slate-500">${label}</p>${card(`<div class="-my-1 divide-y divide-slate-100">${txs.map(t => txRow(t, true)).join('')}</div>`, '!py-2')}</div>`;
+  }).join('');
+  box.querySelectorAll('[data-del]').forEach(b => b.addEventListener('click', () => {
+    const t = state.transactions.find(x => x.id === b.dataset.del);
+    if (t && confirm(`Excluir "${t.desc}" (${fmtBRL(t.amount)})? O saldo será estornado.`)) deleteTx(t.id);
+  }));
+  lucide.createIcons();
+}
+
+function renderContas() {
+  const c = state.card;
+  const usedPct = c.limit > 0 ? c.invoice / c.limit : 0;
+  const barC = usedPct > 0.9 ? 'bg-rose-500' : usedPct > 0.7 ? 'bg-amber-400' : 'bg-emerald-400';
+  const accColors = { corrente: 'from-emerald-500 to-emerald-700', reserva: 'from-amber-400 to-amber-600', carteira: 'from-sky-500 to-indigo-600' };
+  document.getElementById('view-contas').innerHTML = `
+    <p class="px-1 text-sm font-bold text-slate-700">Minhas contas</p>
+    ${['corrente', 'reserva', 'carteira'].map(k => `
+      <div class="flex items-center gap-3 rounded-2xl bg-white p-4 shadow-sm ring-1 ring-slate-200/70">
+        <div class="grid h-12 w-12 place-items-center rounded-2xl bg-gradient-to-br ${accColors[k]} text-white shadow"><i data-lucide="${ACC_ICON[k]}" class="!h-6 !w-6"></i></div>
+        <div class="flex-1"><p class="text-sm font-semibold text-slate-600">${ACC[k]}</p><p class="text-xl font-extrabold ${state.accounts[k] < 0 ? 'text-rose-600' : 'text-slate-800'}">${money(state.accounts[k])}</p></div>
+        ${k === 'reserva' ? '<span class="rounded-full bg-amber-100 px-2 py-1 text-[10px] font-bold text-amber-700">TESOURO</span>' : ''}
+        <button data-editacc="${k}" class="grid h-9 w-9 place-items-center rounded-full text-slate-400 hover:bg-emerald-50 hover:text-emerald-700" aria-label="Ajustar saldo de ${ACC[k]}"><i data-lucide="pencil"></i></button>
+      </div>`).join('')}
+
+    <div class="flex items-center justify-between rounded-2xl bg-slate-100 px-4 py-3 text-sm"><span class="font-semibold text-slate-600">Total disponível</span><span class="font-extrabold text-slate-800">${money(totalBalance())}</span></div>
+
+    <p class="px-1 pt-2 text-sm font-bold text-slate-700">Cartão de crédito</p>
+    <div class="relative overflow-hidden rounded-2xl bg-gradient-to-br from-slate-800 via-slate-900 to-black p-5 text-white shadow-xl">
+      <div class="pointer-events-none absolute -bottom-10 -right-10 h-40 w-40 rounded-full bg-emerald-500/20 blur-2xl"></div>
+      <div class="flex items-center justify-between"><span class="text-sm font-bold tracking-wide">GranaFácil Card</span>
+        <button id="btnEditCard" class="flex items-center gap-1 rounded-full bg-white/10 px-2.5 py-1 text-[11px] font-semibold hover:bg-white/20"><i data-lucide="settings-2"></i>Ajustar</button></div>
+      <div class="mt-4 h-8 w-11 rounded-md bg-gradient-to-br from-amber-200 to-amber-500"></div>
+      <p class="mt-4 text-xs text-slate-400">Fatura atual</p>
+      <p class="text-2xl font-extrabold">${money(c.invoice)}</p>
+      <div class="mt-3 h-2 overflow-hidden rounded-full bg-white/10"><div class="${barC} h-full rounded-full" style="width:${Math.min(usedPct * 100, 100).toFixed(1)}%"></div></div>
+      <div class="mt-1.5 flex justify-between text-[11px] text-slate-400"><span>Usado ${pct(usedPct)}</span><span>Disponível ${money(Math.max(c.limit - c.invoice, 0))} de ${money(c.limit)}</span></div>
+      <button id="btnPayCard" ${c.invoice <= 0 ? 'disabled' : ''} class="mt-4 flex w-full items-center justify-center gap-2 rounded-xl bg-emerald-500 py-2.5 text-sm font-bold text-white hover:bg-emerald-400 disabled:opacity-40"><i data-lucide="check-circle-2"></i>${c.invoice > 0 ? 'Pagar fatura' : 'Fatura paga'}</button>
+      <p class="mt-2 text-center text-[11px] text-slate-400">O pagamento é debitado da Conta Corrente.</p>
+    </div>
+
+    <button id="btnTransfer" class="flex w-full items-center justify-center gap-2 rounded-2xl bg-white py-3 text-sm font-bold text-emerald-700 shadow-sm ring-1 ring-slate-200 hover:bg-emerald-50"><i data-lucide="arrow-left-right"></i>Transferir entre contas</button>
+
+    <p class="px-1 pt-2 text-sm font-bold text-slate-700">Meus dados</p>
+    ${card(`
+      <p class="text-xs leading-relaxed text-slate-500">Seus dados ficam salvos só neste aparelho. Faça um backup de vez em quando para não perder nada se trocar de celular ou limpar o navegador.</p>
+      <div class="mt-3 grid grid-cols-2 gap-2">
+        <button id="btnBackup" class="flex items-center justify-center gap-1.5 rounded-xl bg-slate-100 py-2.5 text-xs font-bold text-slate-700 hover:bg-slate-200"><i data-lucide="download"></i>Salvar backup</button>
+        <label class="flex cursor-pointer items-center justify-center gap-1.5 rounded-xl bg-slate-100 py-2.5 text-xs font-bold text-slate-700 hover:bg-slate-200"><i data-lucide="upload"></i>Restaurar backup<input id="inpRestore" type="file" accept="application/json,.json" class="hidden" /></label>
+      </div>
+      <button id="btnWipe" class="mt-2 flex w-full items-center justify-center gap-1.5 rounded-xl py-2.5 text-xs font-bold text-rose-600 ring-1 ring-rose-200 hover:bg-rose-50"><i data-lucide="trash-2"></i>Apagar todos os dados</button>
+    `)}
+  `;
+  document.querySelectorAll('[data-editacc]').forEach(b => b.addEventListener('click', () => openBalanceModal(b.dataset.editacc)));
+  document.getElementById('btnEditCard').addEventListener('click', openCardModal);
+  document.getElementById('btnBackup').addEventListener('click', downloadBackup);
+  document.getElementById('inpRestore').addEventListener('change', e => restoreBackup(e.target.files[0]));
+  document.getElementById('btnWipe').addEventListener('click', () => {
+    if (!confirm('Apagar TODOS os dados (saldos, lançamentos, metas)? Isso não pode ser desfeito. Salve um backup antes se quiser.')) return;
+    state = emptyState(); simMonthly = null; extratoSearch = ''; extratoFilter = 'todos';
+    save(); setTab('inicio'); toast('Todos os dados foram apagados', 'success');
+  });
+  document.getElementById('btnPayCard').addEventListener('click', () => {
+    const amt = state.card.invoice;
+    if (amt <= 0) return;
+    if (state.accounts.corrente < amt) return toast(`Saldo insuficiente na Conta Corrente (${fmtBRL(state.accounts.corrente)})`, 'error');
+    if (!confirm(`Pagar fatura de ${fmtBRL(amt)} com a Conta Corrente?`)) return;
+    addTx({ desc: 'Pagamento fatura', amount: amt, type: 'transferencia', category: 'Pagamento de fatura', account: 'corrente', to: 'cartao' });
+    toast('Fatura paga com sucesso!', 'success');
+  });
+  document.getElementById('btnTransfer').addEventListener('click', openTransferModal);
+}
+
+function futureValue(monthly, years, annual = 0.10) {
+  const r = Math.pow(1 + annual, 1 / 12) - 1, n = years * 12;
+  return monthly * ((Math.pow(1 + r, n) - 1) / r);
+}
+
+let simMonthly = null;
+function renderMetas() {
+  const st = monthStats();
+  const base = round2(st.income * 0.10);
+  const monthly = simMonthly ?? base;
+  const sims = [1, 5, 10].map(y => ({ y, fv: futureValue(monthly, y), inv: monthly * 12 * y }));
+  document.getElementById('view-metas').innerHTML = `
+    <div class="relative overflow-hidden rounded-2xl bg-gradient-to-br from-amber-500 via-amber-600 to-yellow-700 p-4 text-white shadow-lg">
+      <div class="pointer-events-none absolute -right-8 -top-8 h-32 w-32 rounded-full bg-white/20 blur-2xl"></div>
+      <p class="text-[11px] font-semibold uppercase tracking-widest text-amber-100">3ª Lei da Babilônia</p>
+      <p class="text-lg font-extrabold">Faça o ouro multiplicar</p>
+      <p class="mt-1 text-xs text-amber-50">Quanto seus aportes mensais rendem a juros compostos de 10% ao ano.</p>
+      <label class="mt-3 block text-xs font-semibold text-amber-100">Aporte mensal (padrão: 10% da renda do mês)</label>
+      <div class="mt-1 flex gap-2">
+        <input id="simInput" type="number" min="0" step="10" value="${monthly.toFixed(2)}" class="min-w-0 flex-1 rounded-xl border-0 bg-white/20 px-3 py-2 text-sm font-bold text-white placeholder-white/60 outline-none focus:ring-2 focus:ring-white/60" />
+        <button id="simReset" class="rounded-xl bg-white/20 px-3 text-xs font-bold hover:bg-white/30">10%</button>
+      </div>
+      <div class="mt-3 grid grid-cols-3 gap-2">
+        ${sims.map(s => `
+          <div class="rounded-xl bg-black/15 p-2.5 text-center">
+            <p class="text-[10px] font-semibold uppercase text-amber-100">${s.y} ano${s.y > 1 ? 's' : ''}</p>
+            <p class="text-sm font-extrabold leading-tight">${money(s.fv)}</p>
+            <p class="mt-1 text-[10px] text-amber-100">juros ${money(s.fv - s.inv)}</p>
+          </div>`).join('')}
+      </div>
+    </div>
+
+    <div class="flex items-center justify-between px-1 pt-1"><p class="text-sm font-bold text-slate-700">Minhas metas</p>
+      <button id="btnNewGoal" class="flex items-center gap-1 rounded-full bg-emerald-600 px-3 py-1.5 text-xs font-bold text-white hover:bg-emerald-700"><i data-lucide="plus"></i>Nova meta</button></div>
+    ${state.goals.length ? state.goals.map(g => {
+      const p = g.target > 0 ? Math.min(g.saved / g.target, 1) : 0;
+      return card(`
+        <div class="flex items-center gap-3">
+          <div class="grid h-11 w-11 place-items-center rounded-xl bg-emerald-50 text-emerald-600"><i data-lucide="${g.icon || 'target'}"></i></div>
+          <div class="min-w-0 flex-1"><p class="truncate text-sm font-bold text-slate-800">${esc(g.name)}</p><p class="text-xs text-slate-500">${money(g.saved)} de ${money(g.target)}</p></div>
+          <button data-delgoal="${g.id}" class="grid h-8 w-8 place-items-center rounded-full text-slate-400 hover:bg-rose-50 hover:text-rose-600" aria-label="Excluir meta"><i data-lucide="trash-2"></i></button>
+        </div>
+        <div class="mt-3 h-2.5 overflow-hidden rounded-full bg-slate-100"><div class="h-full rounded-full ${p >= 1 ? 'gold-bar' : 'bg-emerald-500'}" style="width:${(p * 100).toFixed(1)}%"></div></div>
+        <div class="mt-2 flex items-center justify-between">
+          <span class="text-xs font-semibold ${p >= 1 ? 'text-amber-600' : 'text-slate-500'}">${p >= 1 ? '🏆 Meta alcançada!' : `${pct(p)} · faltam ${money(g.target - g.saved)}`}</span>
+          <button data-addgoal="${g.id}" class="rounded-full bg-emerald-50 px-3 py-1 text-xs font-bold text-emerald-700 ring-1 ring-emerald-200 hover:bg-emerald-100">+ R$ 100</button>
+        </div>`);
+    }).join('') : card('<p class="py-6 text-center text-sm text-slate-400">Nenhuma meta criada ainda.</p>')}
+  `;
+  const si = document.getElementById('simInput');
+  si.addEventListener('change', () => { simMonthly = Math.max(0, parseFloat(si.value) || 0); renderMetas(); lucide.createIcons(); });
+  document.getElementById('simReset').addEventListener('click', () => { simMonthly = null; renderMetas(); lucide.createIcons(); });
+  document.getElementById('btnNewGoal').addEventListener('click', openGoalModal);
+  document.querySelectorAll('[data-addgoal]').forEach(b => b.addEventListener('click', () => {
+    const g = state.goals.find(x => x.id === b.dataset.addgoal); if (!g) return;
+    g.saved = round2(g.saved + 100); save(); renderMetas(); lucide.createIcons();
+    toast(g.saved >= g.target ? `Meta "${g.name}" alcançada! 🏆` : `+ R$ 100 em "${g.name}"`, 'success');
+  }));
+  document.querySelectorAll('[data-delgoal]').forEach(b => b.addEventListener('click', () => {
+    const g = state.goals.find(x => x.id === b.dataset.delgoal);
+    if (g && confirm(`Excluir a meta "${g.name}"?`)) { state.goals = state.goals.filter(x => x.id !== g.id); save(); renderMetas(); lucide.createIcons(); }
+  }));
+}
+
+function renderRelatorios() {
+  const st = monthStats();
+  const bi = babylonIndex(st);
+  const saveRate = st.income > 0 ? st.net / st.income : 0;
+  const now = new Date();
+  const scoreColor = bi.score >= 75 ? 'text-emerald-400' : bi.score >= 45 ? 'text-amber-300' : 'text-rose-400';
+  const scoreLabel = bi.score >= 75 ? 'Rico da Babilônia' : bi.score >= 45 ? 'Aprendiz de Arkad' : 'Iniciante';
+  const check = (ok, partial, title, desc) => `
+    <div class="flex gap-3 py-2.5">
+      <div class="grid h-8 w-8 shrink-0 place-items-center rounded-full ${ok ? 'bg-emerald-100 text-emerald-600' : partial ? 'bg-amber-100 text-amber-600' : 'bg-rose-100 text-rose-600'}"><i data-lucide="${ok ? 'check' : partial ? 'minus' : 'x'}"></i></div>
+      <div><p class="text-sm font-bold text-slate-800">${title}</p><p class="text-xs text-slate-500">${desc}</p></div>
+    </div>`;
+  const cats = Object.entries(st.byCat).sort((a, b) => b[1] - a[1]);
+
+  document.getElementById('view-relatorios').innerHTML = `
+    <div class="flex items-center gap-2">
+      <button data-goto="inicio" class="grid h-9 w-9 place-items-center rounded-full bg-white shadow-sm ring-1 ring-slate-200" aria-label="Voltar"><i data-lucide="arrow-left"></i></button>
+      <div><p class="text-lg font-extrabold text-slate-800">Relatórios</p><p class="-mt-0.5 text-xs text-slate-500">${MONTHS[now.getMonth()].replace(/^./, c => c.toUpperCase())} de ${now.getFullYear()}</p></div>
+    </div>
+
+    <div class="grid grid-cols-3 gap-2">
+      <div class="rounded-2xl bg-white p-3 shadow-sm ring-1 ring-slate-200/70">
+        <p class="text-[10px] font-semibold uppercase text-slate-500">Taxa de poupança</p>
+        <p class="text-lg font-extrabold ${saveRate >= 0.10 ? 'text-emerald-600' : 'text-rose-600'}">${pct(saveRate)}</p>
+        <p class="text-[10px] ${saveRate >= 0.10 ? 'text-emerald-600' : 'text-amber-600'}">${saveRate >= 0.10 ? '✓ acima dos 10%' : 'abaixo dos 10%'}</p>
+      </div>
+      <div class="rounded-2xl bg-white p-3 shadow-sm ring-1 ring-slate-200/70">
+        <p class="text-[10px] font-semibold uppercase text-slate-500">Saldo líquido</p>
+        <p class="text-sm font-extrabold leading-7 ${st.net >= 0 ? 'text-emerald-600' : 'text-rose-600'}">${money(st.net)}</p>
+        <p class="text-[10px] text-slate-500">receitas − despesas</p>
+      </div>
+      <div class="rounded-2xl bg-white p-3 shadow-sm ring-1 ring-slate-200/70">
+        <p class="text-[10px] font-semibold uppercase text-slate-500">Gasto médio/dia</p>
+        <p class="text-sm font-extrabold leading-7 text-slate-800">${money(st.dailyAvg)}</p>
+        <p class="text-[10px] text-slate-500">${st.day} dia(s) no mês</p>
+      </div>
+    </div>
+
+    <div class="rounded-2xl bg-gradient-to-br from-slate-900 to-slate-800 p-4 text-white shadow-lg">
+      <div class="flex items-center gap-4">
+        <div class="relative grid h-24 w-24 shrink-0 place-items-center">
+          <svg viewBox="0 0 36 36" class="absolute inset-0 -rotate-90"><circle cx="18" cy="18" r="15.9" fill="none" stroke="rgba(255,255,255,.1)" stroke-width="3"/><circle cx="18" cy="18" r="15.9" fill="none" stroke="url(#g)" stroke-width="3" stroke-linecap="round" stroke-dasharray="${bi.score} 100"/><defs><linearGradient id="g"><stop offset="0" stop-color="#fbbf24"/><stop offset="1" stop-color="#d97706"/></linearGradient></defs></svg>
+          <div class="text-center"><p class="text-2xl font-extrabold ${scoreColor}">${bi.score}</p><p class="text-[9px] text-slate-400">de 100</p></div>
+        </div>
+        <div>
+          <p class="text-[11px] font-semibold uppercase tracking-widest text-amber-300">Índice Babilônia de Riqueza</p>
+          <p class="text-lg font-extrabold">${scoreLabel}</p>
+          <p class="text-xs text-slate-300">Avalia a 1ª, 2ª e 4ª leis do ouro com base no mês atual.</p>
+        </div>
+      </div>
+    </div>
+
+    ${card(`<div class="divide-y divide-slate-100">
+      ${check(bi.law1 >= 1, bi.law1 > 0, '1ª Lei — 10% separados', `${money(st.separated)} de ${money(st.target)} (${pct(bi.law1)} da meta)`)}
+      ${check(st.income > 0 && st.ratio <= 0.7, bi.law2 > 0, '2ª Lei — Gastos ≤ 70% da renda', st.income > 0 ? `Despesas em ${pct(st.ratio)} da renda` : 'Sem receitas no mês')}
+      ${check(bi.law4 >= 1, bi.law4 > 0, '4ª Lei — Reserva ≥ 3 meses de gastos', isFinite(bi.reserveMonths) ? `Reserva cobre ${bi.reserveMonths.toFixed(1).replace('.', ',')} meses (${money(state.accounts.reserva)})` : 'Sem despesas no mês para comparar')}
+    </div>`)}
+
+    ${card(`<p class="text-sm font-bold text-slate-700">Receitas × Despesas × Meta de 10%</p><div class="mt-3 h-52"><canvas id="bars"></canvas></div>`)}
+
+    ${card(`<p class="text-sm font-bold text-slate-700">Despesas por categoria</p>
+      <div class="mt-3 space-y-3">${cats.length ? cats.map(([c, v]) => {
+        const cc = CATS[c] || CATS.Outros; const p = v / st.expense;
+        return `<div><div class="flex items-center justify-between text-xs"><span class="flex items-center gap-1.5 font-semibold text-slate-700"><span style="color:${cc.color}"><i data-lucide="${cc.icon}"></i></span>${esc(c)}</span><span class="text-slate-500">${money(v)} · <b class="text-slate-700">${pct(p)}</b></span></div>
+          <div class="mt-1 h-2 overflow-hidden rounded-full bg-slate-100"><div class="h-full rounded-full" style="width:${(p * 100).toFixed(1)}%;background:${cc.color}"></div></div></div>`;
+      }).join('') : '<p class="py-4 text-center text-sm text-slate-400">Sem despesas no mês.</p>'}</div>`)}
+
+    <div class="grid grid-cols-2 gap-2">
+      <button id="btnCSV" class="flex items-center justify-center gap-2 rounded-2xl bg-emerald-600 py-3 text-sm font-bold text-white shadow hover:bg-emerald-700"><i data-lucide="download"></i>Baixar CSV</button>
+      <button id="btnCopy" class="flex items-center justify-center gap-2 rounded-2xl bg-white py-3 text-sm font-bold text-slate-700 shadow-sm ring-1 ring-slate-200 hover:bg-slate-50"><i data-lucide="clipboard-copy"></i>Copiar resumo</button>
+    </div>
+  `;
+
+  charts.bars = new Chart(document.getElementById('bars'), {
+    type: 'bar',
+    data: {
+      labels: ['Receitas', 'Despesas', 'Meta 10%', 'Separado'],
+      datasets: [{ data: [st.income, st.expense, st.target, st.separated], backgroundColor: ['#10b981', '#f43f5e', '#f59e0b', '#fbbf24'], borderRadius: 8, maxBarThickness: 48 }],
+    },
+    options: {
+      maintainAspectRatio: false,
+      plugins: { legend: { display: false }, tooltip: { callbacks: { label: ctx => ' ' + money(ctx.parsed.y) } } },
+      scales: { y: { beginAtZero: true, ticks: { callback: v => state.hidden ? '•••' : 'R$ ' + Number(v).toLocaleString('pt-BR') }, grid: { color: '#f1f5f9' } }, x: { grid: { display: false } } },
+    },
+  });
+  document.getElementById('btnCSV').addEventListener('click', downloadCSV);
+  document.getElementById('btnCopy').addEventListener('click', copySummary);
+}
+
+/* ---------- Exportação ---------- */
+function downloadCSV() {
+  const cell = v => { const s = String(v ?? ''); return /[";\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s; };
+  const num = n => n.toFixed(2).replace('.', ',');
+  const rows = [['Data', 'Descrição', 'Tipo', 'Categoria', 'Conta', 'Conta destino', 'Valor (R$)']];
+  [...state.transactions].sort((a, b) => b.date.localeCompare(a.date)).forEach(t => {
+    const signed = t.type === 'despesa' ? -t.amount : t.amount;
+    rows.push([fmtDate(t.date), t.desc, t.type === 'despesa' ? 'Despesa' : t.type === 'receita' ? 'Receita' : 'Transferência', t.category, ACC[t.account], t.to ? ACC[t.to] : '', num(signed)]);
+  });
+  const csv = '﻿' + rows.map(r => r.map(cell).join(';')).join('\r\n');
+  const blob = new Blob([csv], { type: 'text/csv;charset=utf-8' });
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = `granafacil-extrato-${todayISO()}.csv`;
+  document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+  toast('CSV gerado com sucesso', 'success');
+}
+
+function summaryText() {
+  const st = monthStats(), bi = babylonIndex(st), now = new Date();
+  const lines = [
+    `📊 GranaFácil — Resumo de ${MONTHS[now.getMonth()]}/${now.getFullYear()}`,
+    ``,
+    `Receitas: ${fmtBRL(st.income)}`,
+    `Despesas: ${fmtBRL(st.expense)}`,
+    `Saldo líquido: ${fmtBRL(st.net)}`,
+    `Taxa de poupança: ${pct(st.income > 0 ? st.net / st.income : 0)} (meta da Babilônia: 10%)`,
+    `Gasto médio diário: ${fmtBRL(st.dailyAvg)}`,
+    `Saldo total disponível: ${fmtBRL(totalBalance())}`,
+    ``,
+    `🏛️ Índice Babilônia de Riqueza: ${bi.score}/100`,
+    `${bi.law1 >= 1 ? '✅' : '⬜'} 1ª Lei: ${fmtBRL(st.separated)} de ${fmtBRL(st.target)} separados`,
+    `${st.income > 0 && st.ratio <= 0.7 ? '✅' : '⬜'} 2ª Lei: gastos em ${pct(st.ratio)} da renda`,
+    `${bi.law4 >= 1 ? '✅' : '⬜'} 4ª Lei: reserva de ${fmtBRL(state.accounts.reserva)}`,
+    ``,
+    `Despesas por categoria:`,
+    ...Object.entries(st.byCat).sort((a, b) => b[1] - a[1]).map(([c, v]) => `• ${c}: ${fmtBRL(v)} (${pct(v / st.expense)})`),
+  ];
+  return lines.join('\n');
+}
+async function copySummary() {
+  const text = summaryText();
+  try {
+    await navigator.clipboard.writeText(text);
+    toast('Resumo copiado para a área de transferência', 'success');
+  } catch (e) {
+    const ta = document.createElement('textarea');
+    ta.value = text; ta.style.position = 'fixed'; ta.style.opacity = '0';
+    document.body.appendChild(ta); ta.select();
+    try { document.execCommand('copy'); toast('Resumo copiado para a área de transferência', 'success'); }
+    catch (_) { toast('Não foi possível copiar', 'error'); }
+    ta.remove();
+  }
+}
+
+/* ---------- Modais ---------- */
+function openModal(title, bodyHTML, onMount) {
+  const root = document.getElementById('modalRoot');
+  root.innerHTML = `
+    <div class="fixed inset-0 z-40 flex items-end justify-center bg-slate-900/50 backdrop-blur-sm" id="overlay">
+      <div class="sheet-enter max-h-[90vh] w-full max-w-[430px] overflow-y-auto rounded-t-3xl bg-white p-5 pb-[max(env(safe-area-inset-bottom),20px)] shadow-2xl">
+        <div class="mx-auto mb-3 h-1.5 w-10 rounded-full bg-slate-200"></div>
+        <div class="mb-4 flex items-center justify-between"><p class="text-lg font-extrabold text-slate-800">${title}</p>
+          <button id="closeModal" class="grid h-9 w-9 place-items-center rounded-full hover:bg-slate-100" aria-label="Fechar"><i data-lucide="x"></i></button></div>
+        ${bodyHTML}
+      </div>
+    </div>`;
+  document.getElementById('overlay').addEventListener('click', e => { if (e.target.id === 'overlay') closeModal(); });
+  document.getElementById('closeModal').addEventListener('click', closeModal);
+  lucide.createIcons();
+  onMount && onMount();
+}
+function closeModal() { document.getElementById('modalRoot').innerHTML = ''; }
+
+const inputCls = 'w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2.5 text-sm outline-none focus:border-emerald-500 focus:bg-white focus:ring-2 focus:ring-emerald-500/20';
+const labelCls = 'mb-1 block text-xs font-semibold text-slate-600';
+
+function openTxModal() {
+  let type = 'despesa';
+  const catOptions = t => Object.entries(CATS).filter(([, v]) => v.type === t || v.type === 'ambos').map(([k]) => `<option>${k}</option>`).join('');
+  const accOptions = t => Object.entries(ACC).filter(([k]) => t === 'despesa' || k !== 'cartao').map(([k, v]) => `<option value="${k}">${v}</option>`).join('');
+  openModal('Novo lançamento', `
+    <form id="txForm" class="space-y-3">
+      <div class="grid grid-cols-2 gap-1 rounded-xl bg-slate-100 p-1">
+        <button type="button" data-type="despesa" class="ttype rounded-lg py-2 text-sm font-bold">Despesa</button>
+        <button type="button" data-type="receita" class="ttype rounded-lg py-2 text-sm font-bold">Receita</button>
+      </div>
+      <div><label class="${labelCls}">Valor (R$)</label><input id="fAmount" inputmode="decimal" required placeholder="0,00" class="${inputCls} text-2xl font-extrabold" /></div>
+      <div><label class="${labelCls}">Descrição</label><input id="fDesc" required placeholder="Ex.: Mercado" class="${inputCls}" /></div>
+      <div class="grid grid-cols-2 gap-2">
+        <div><label class="${labelCls}">Categoria</label><select id="fCat" class="${inputCls}"></select></div>
+        <div><label class="${labelCls}">Conta</label><select id="fAcc" class="${inputCls}"></select></div>
+      </div>
+      <div><label class="${labelCls}">Data</label><input id="fDate" type="date" value="${todayISO()}" class="${inputCls}" /></div>
+      <button class="w-full rounded-xl bg-emerald-600 py-3 text-sm font-bold text-white hover:bg-emerald-700">Salvar lançamento</button>
+    </form>`, () => {
+    const setType = t => {
+      type = t;
+      document.querySelectorAll('.ttype').forEach(b => {
+        const on = b.dataset.type === t;
+        b.className = `ttype rounded-lg py-2 text-sm font-bold ${on ? (t === 'despesa' ? 'bg-rose-500 text-white shadow' : 'bg-emerald-600 text-white shadow') : 'text-slate-500'}`;
+      });
+      document.getElementById('fCat').innerHTML = catOptions(t);
+      document.getElementById('fAcc').innerHTML = accOptions(t);
+    };
+    setType('despesa');
+    document.querySelectorAll('.ttype').forEach(b => b.addEventListener('click', () => setType(b.dataset.type)));
+    const fDesc = document.getElementById('fDesc');
+    fDesc.addEventListener('change', () => {
+      const p = parseQuick(fDesc.value + ' 1');
+      if (p && p.valid && p.category !== 'Outros' && [...document.getElementById('fCat').options].some(o => o.value === p.category)) document.getElementById('fCat').value = p.category;
+    });
+    setTimeout(() => document.getElementById('fAmount').focus(), 50);
+    document.getElementById('txForm').addEventListener('submit', e => {
+      e.preventDefault();
+      const amount = parseFloat(document.getElementById('fAmount').value.replace(/\./g, '').replace(',', '.'));
+      if (!(amount > 0)) return toast('Informe um valor válido', 'error');
+      addTx({ type, amount, desc: fDesc.value.trim() || document.getElementById('fCat').value, category: document.getElementById('fCat').value, account: document.getElementById('fAcc').value, date: document.getElementById('fDate').value || todayISO() });
+      closeModal();
+      toast(`${type === 'receita' ? 'Receita' : 'Despesa'} de ${fmtBRL(amount)} salva`, 'success');
+    });
+  });
+}
+
+function openTransferModal() {
+  const opts = sel => ['corrente', 'reserva', 'carteira'].map(k => `<option value="${k}" ${k === sel ? 'selected' : ''}>${ACC[k]}</option>`).join('');
+  openModal('Transferir entre contas', `
+    <form id="trForm" class="space-y-3">
+      <div class="grid grid-cols-2 gap-2">
+        <div><label class="${labelCls}">De</label><select id="trFrom" class="${inputCls}">${opts('corrente')}</select></div>
+        <div><label class="${labelCls}">Para</label><select id="trTo" class="${inputCls}">${opts('carteira')}</select></div>
+      </div>
+      <div><label class="${labelCls}">Valor (R$)</label><input id="trAmount" inputmode="decimal" required placeholder="0,00" class="${inputCls} text-xl font-extrabold" /></div>
+      <button class="w-full rounded-xl bg-emerald-600 py-3 text-sm font-bold text-white hover:bg-emerald-700">Transferir</button>
+    </form>`, () => {
+    document.getElementById('trForm').addEventListener('submit', e => {
+      e.preventDefault();
+      const from = document.getElementById('trFrom').value, to = document.getElementById('trTo').value;
+      const amount = parseFloat(document.getElementById('trAmount').value.replace(/\./g, '').replace(',', '.'));
+      if (from === to) return toast('Escolha contas diferentes', 'error');
+      if (!(amount > 0)) return toast('Informe um valor válido', 'error');
+      if (state.accounts[from] < amount) return toast(`Saldo insuficiente em ${ACC[from]}`, 'error');
+      addTx({ type: 'transferencia', amount, desc: `Transferência para ${ACC[to]}`, category: 'Transferência', account: from, to });
+      closeModal(); toast('Transferência realizada', 'success');
+    });
+  });
+}
+
+const parseNum = v => parseFloat(String(v || '').trim().replace(/\./g, '').replace(',', '.'));
+
+function openBalanceModal(acc) {
+  openModal(`Saldo — ${ACC[acc]}`, `
+    <form id="balForm" class="space-y-3">
+      <div><label class="${labelCls}">Saldo atual (R$)</label><input id="balVal" inputmode="decimal" placeholder="0,00" value="${state.accounts[acc] ? String(state.accounts[acc]).replace('.', ',') : ''}" class="${inputCls} text-xl font-extrabold" /></div>
+      <p class="text-xs text-slate-500">Use para informar o saldo inicial ou corrigir diferenças. Não gera lançamento no extrato.</p>
+      <button class="w-full rounded-xl bg-emerald-600 py-3 text-sm font-bold text-white hover:bg-emerald-700">Salvar saldo</button>
+    </form>`, () => {
+    const inp = document.getElementById('balVal'); setTimeout(() => inp.focus(), 50);
+    document.getElementById('balForm').addEventListener('submit', e => {
+      e.preventDefault();
+      const v = inp.value.trim() === '' ? 0 : parseNum(inp.value);
+      if (!isFinite(v)) return toast('Informe um valor válido', 'error');
+      state.accounts[acc] = round2(v); save(); closeModal(); renderAll(); toast(`Saldo de ${ACC[acc]} atualizado`, 'success');
+    });
+  });
+}
+
+function openCardModal() {
+  const c = state.card;
+  openModal('Ajustar cartão de crédito', `
+    <form id="cardForm" class="space-y-3">
+      <div><label class="${labelCls}">Limite total (R$)</label><input id="cLimit" inputmode="decimal" placeholder="Ex.: 5000" value="${c.limit ? String(c.limit).replace('.', ',') : ''}" class="${inputCls}" /></div>
+      <div><label class="${labelCls}">Fatura atual em aberto (R$)</label><input id="cInv" inputmode="decimal" placeholder="0,00" value="${c.invoice ? String(c.invoice).replace('.', ',') : ''}" class="${inputCls}" /></div>
+      <p class="text-xs text-slate-500">Informe a fatura que já existe hoje. Novas compras no crédito somam automaticamente.</p>
+      <button class="w-full rounded-xl bg-emerald-600 py-3 text-sm font-bold text-white hover:bg-emerald-700">Salvar</button>
+    </form>`, () => {
+    document.getElementById('cardForm').addEventListener('submit', e => {
+      e.preventDefault();
+      const l = parseNum(document.getElementById('cLimit').value) || 0, inv = parseNum(document.getElementById('cInv').value) || 0;
+      if (l < 0 || inv < 0) return toast('Valores não podem ser negativos', 'error');
+      state.card.limit = round2(l); state.card.invoice = round2(inv);
+      save(); closeModal(); renderAll(); toast('Cartão atualizado', 'success');
+    });
+  });
+}
+
+function downloadBackup() {
+  const blob = new Blob([JSON.stringify(state, null, 2)], { type: 'application/json' });
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = `granafacil-backup-${todayISO()}.json`;
+  document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+  toast('Backup salvo', 'success');
+}
+function restoreBackup(file) {
+  if (!file) return;
+  const r = new FileReader();
+  r.onload = () => {
+    try {
+      const s = JSON.parse(r.result);
+      if (!s || !s.accounts || !Array.isArray(s.transactions)) throw new Error('formato');
+      if (!confirm('Restaurar este backup? Os dados atuais serão substituídos.')) return;
+      state = normalizeState(s); save(); setTab('inicio'); toast('Backup restaurado', 'success');
+    } catch (e) { toast('Arquivo de backup inválido', 'error'); }
+  };
+  r.readAsText(file);
+}
+
+function openGoalModal() {
+  const icons = ['target', 'plane', 'car', 'home', 'laptop', 'graduation-cap', 'heart', 'gift'];
+  openModal('Nova meta', `
+    <form id="goalForm" class="space-y-3">
+      <div><label class="${labelCls}">Nome da meta</label><input id="gName" required placeholder="Ex.: Reserva para o carro" class="${inputCls}" /></div>
+      <div class="grid grid-cols-2 gap-2">
+        <div><label class="${labelCls}">Valor alvo (R$)</label><input id="gTarget" inputmode="decimal" required placeholder="5000" class="${inputCls}" /></div>
+        <div><label class="${labelCls}">Já guardado (R$)</label><input id="gSaved" inputmode="decimal" placeholder="0" class="${inputCls}" /></div>
+      </div>
+      <div><label class="${labelCls}">Ícone</label><div class="flex flex-wrap gap-2" id="gIcons">${icons.map((ic, i) => `<button type="button" data-icon="${ic}" class="gicon grid h-10 w-10 place-items-center rounded-xl ring-1 ${i === 0 ? 'bg-emerald-600 text-white ring-emerald-600' : 'bg-slate-50 text-slate-600 ring-slate-200'}"><i data-lucide="${ic}"></i></button>`).join('')}</div></div>
+      <button class="w-full rounded-xl bg-emerald-600 py-3 text-sm font-bold text-white hover:bg-emerald-700">Criar meta</button>
+    </form>`, () => {
+    let icon = 'target';
+    document.querySelectorAll('.gicon').forEach(b => b.addEventListener('click', () => {
+      icon = b.dataset.icon;
+      document.querySelectorAll('.gicon').forEach(x => x.className = `gicon grid h-10 w-10 place-items-center rounded-xl ring-1 ${x === b ? 'bg-emerald-600 text-white ring-emerald-600' : 'bg-slate-50 text-slate-600 ring-slate-200'}`);
+    }));
+    const n = id => parseFloat((document.getElementById(id).value || '0').replace(/\./g, '').replace(',', '.')) || 0;
+    document.getElementById('goalForm').addEventListener('submit', e => {
+      e.preventDefault();
+      const name = document.getElementById('gName').value.trim(), target = n('gTarget'), saved = n('gSaved');
+      if (!name || target <= 0) return toast('Preencha nome e valor alvo', 'error');
+      state.goals.push({ id: uid(), name, target: round2(target), saved: round2(saved), icon });
+      save(); closeModal(); renderMetas(); lucide.createIcons();
+      toast('Meta criada!', 'success');
+    });
+  });
+}
+
+function openBudgetModal() {
+  openModal('Orçamento mensal', `
+    <form id="bForm" class="space-y-3">
+      <div><label class="${labelCls}">Limite de gastos do mês (R$)</label><input id="bVal" inputmode="decimal" placeholder="Ex.: 3000" value="${state.budget > 0 ? String(state.budget).replace('.', ',') : ''}" class="${inputCls} text-xl font-extrabold" /></div>
+      <p class="text-xs text-slate-500">Dica da 2ª Lei: mantenha os gastos em até 70% da renda (${fmtBRL(monthStats().income * 0.7)} este mês).</p>
+      <button class="w-full rounded-xl bg-emerald-600 py-3 text-sm font-bold text-white hover:bg-emerald-700">Salvar</button>
+    </form>`, () => {
+    document.getElementById('bForm').addEventListener('submit', e => {
+      e.preventDefault();
+      const v = parseFloat(document.getElementById('bVal').value.replace(/\./g, '').replace(',', '.'));
+      if (!(v > 0)) return toast('Informe um valor válido', 'error');
+      state.budget = round2(v); save(); closeModal(); renderAll(); toast('Orçamento atualizado', 'success');
+    });
+  });
+}
+
+/* ---------- Toast ---------- */
+let toastTimer;
+function toast(msg, kind = 'info') {
+  const colors = { success: 'bg-emerald-600', error: 'bg-rose-600', info: 'bg-slate-800' };
+  const icon = { success: 'check-circle-2', error: 'alert-circle', info: 'info' }[kind];
+  const root = document.getElementById('toastRoot');
+  root.innerHTML = `<div class="toast-in fixed bottom-28 left-1/2 z-50 flex w-[calc(100%-2rem)] max-w-[398px] -translate-x-1/2 items-center gap-2 rounded-xl ${colors[kind]} px-4 py-3 text-sm font-semibold text-white shadow-xl"><i data-lucide="${icon}"></i><span>${esc(msg)}</span></div>`;
+  lucide.createIcons();
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => (root.innerHTML = ''), 2800);
+}
+
+/* ---------- Navegação ---------- */
+function setTab(tab) {
+  currentTab = tab;
+  document.querySelectorAll('.view').forEach(v => v.classList.toggle('hidden', v.id !== `view-${tab}`));
+  document.querySelectorAll('.tab').forEach(b => {
+    const on = b.dataset.tab === tab;
+    b.classList.toggle('text-emerald-600', on);
+    b.classList.toggle('text-slate-400', !on);
+  });
+  document.getElementById('btnReports').classList.toggle('ring-2', tab === 'relatorios');
+  document.getElementById('btnReports').classList.toggle('ring-white', tab === 'relatorios');
+  renderAll();
+  window.scrollTo({ top: 0, behavior: 'instant' });
+}
+
+function renderAll() {
+  Object.values(charts).forEach(c => c && c.destroy());
+  charts = {};
+  renderHeader();
+  const map = { inicio: renderInicio, extrato: renderExtrato, contas: renderContas, metas: renderMetas, relatorios: renderRelatorios };
+  map[currentTab]();
+  document.querySelectorAll('[data-goto]').forEach(b => b.onclick = () => setTab(b.dataset.goto));
+  lucide.createIcons();
+}
+
+document.querySelectorAll('.tab').forEach(b => b.addEventListener('click', () => setTab(b.dataset.tab)));
+document.getElementById('fab').addEventListener('click', openTxModal);
+document.getElementById('btnReports').addEventListener('click', () => setTab('relatorios'));
+document.getElementById('btnHide').addEventListener('click', () => { state.hidden = !state.hidden; save(); renderAll(); });
+document.addEventListener('keydown', e => { if (e.key === 'Escape') closeModal(); });
+
+setTab('inicio');
+
+if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
+  window.addEventListener('load', () => navigator.serviceWorker.register('sw.js').catch(e => console.warn('SW', e)));
+}
+</script>
+</body>
+</html>
