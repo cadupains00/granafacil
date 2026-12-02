@@ -1,9 +1,9 @@
 // GranaFácil — service worker (funciona offline depois do primeiro acesso)
-const CACHE = 'granafacil-v3';
+const CACHE = 'granafacil-v4';
 const CORE = ['./', './index.html', './manifest.webmanifest', './icon-192.png', './icon-512.png', './apple-touch-icon.png'];
 
 self.addEventListener('install', e => {
-  e.waitUntil(caches.open(CACHE).then(c => c.addAll(CORE)).then(() => self.skipWaiting()));
+  e.waitUntil(caches.open(CACHE).then(c => c.addAll(CORE.map(u => new Request(u, { cache: 'reload' })))).then(() => self.skipWaiting()));
 });
 
 self.addEventListener('activate', e => {
@@ -22,7 +22,7 @@ self.addEventListener('fetch', e => {
   if (url.origin === self.location.origin) {
     // Arquivos do app: rede primeiro (pega atualizações), cache se estiver offline
     e.respondWith(
-      fetch(e.request).then(res => put(e.request, res))
+      fetch(e.request, { cache: 'no-cache' }).then(res => put(e.request, res))
         .catch(() => caches.match(e.request).then(r => r || caches.match('./index.html')))
     );
   } else {
