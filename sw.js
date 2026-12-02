@@ -1,5 +1,5 @@
 // GranaFácil — service worker (funciona offline depois do primeiro acesso)
-const CACHE = 'granafacil-v2';
+const CACHE = 'granafacil-v3';
 const CORE = ['./', './index.html', './manifest.webmanifest', './icon-192.png', './icon-512.png', './apple-touch-icon.png'];
 
 self.addEventListener('install', e => {
